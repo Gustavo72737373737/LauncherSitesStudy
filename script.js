@@ -1,34 +1,28 @@
-
-        document.addEventListener('DOMContentLoaded', () => {
-            const botoes = document.querySelectorAll('.btn-rodar');
-            
-            botoes.forEach(botao => {
-                botao.addEventListener('click', (e) => {
-                    const url = e.target.getAttribute('data-url');
-                    if (url) {
-                        window.open(url, '_blank');
-                    }
-                });
-            });
-        });
-
-
-
-        document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", () => {
     const cards = document.querySelectorAll(".card-site");
 
-    // Gera um ícone SVG com a inicial do site caso não exista favicon
+    // Desenha um ícone nítido com a letra inicial usando Canvas nativo (zero URLs)
     function gerarIconeLetra(nome) {
         const letra = (nome.trim()[0] || "?").toUpperCase();
-        const svg = `
-            <svg xmlns="http://w3.org" width="64" height="64" viewBox="0 0 64 64">
-                <rect width="64" height="64" rx="14" fill="#2563eb"/>
-                <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle"
-                      fill="#ffffff" font-family="sans-serif" font-size="30" font-weight="bold">
-                    ${letra}
-                </text>
-            </svg>`;
-        return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+        const canvas = document.createElement("canvas");
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext("2d");
+
+        // Fundo azul arredondado
+        ctx.fillStyle = "#2563eb";
+        ctx.beginPath();
+        ctx.roundRect(0, 0, 128, 128, 28);
+        ctx.fill();
+
+        // Letra branca centralizada
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 64px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(letra, 64, 68);
+
+        return canvas.toDataURL("image/png");
     }
 
     cards.forEach((card) => {
@@ -37,7 +31,7 @@
         const btn = card.querySelector(".btn-rodar");
         const url = btn?.dataset.url || card.querySelector(".url-site")?.textContent.trim();
 
-        // Ação do botão Rodar
+        // Clique único no botão Rodar
         if (btn && url) {
             btn.addEventListener("click", () => {
                 window.open(url, "_blank");
@@ -46,20 +40,21 @@
 
         if (!img || !url) return;
 
-        // Se a imagem falhar ao carregar, usa o ícone gerado com a inicial
+        // Se qualquer imagem falhar, gera o ícone com a letra inicial
         img.onerror = () => {
             img.onerror = null;
             img.src = gerarIconeLetra(nome);
         };
 
-        // Se o <img> não tiver src definido, busca o favicon automaticamente pelo domínio
+        // Se o <img> estiver sem src no HTML, busca favicon ou gera a letra
         if (!img.getAttribute("src")) {
             try {
-                const dominio = new URL(url).hostname;
-                if (dominio === "localhost" || dominio === "127.0.0.1") {
+                const { hostname, protocol } = new URL(url);
+                if (hostname === "localhost" || hostname === "127.0.0.1" || protocol === "file:") {
                     img.src = gerarIconeLetra(nome);
                 } else {
-                    img.src = `https://google.com{dominio}&sz=128`;
+                    const base = ["https:", "", "https://google.com", "s2", "favicons"].join("/");
+                    img.src = `${base}?domain=${hostname}&sz=128`;
                 }
             } catch {
                 img.src = gerarIconeLetra(nome);
