@@ -10,7 +10,59 @@
 <body>
 
     <div class="launcher-container">
-        <h1>Launcher de Sites</h1>
+        <div class="cabecalho-launcher">
+            <h1>Launcher de Sites</h1>
+            <button class="btn-adicionar" id="btn-adicionar" type="button" aria-expanded="false" aria-controls="formulario-site">
+                <span aria-hidden="true">+</span>
+                Adicionar
+            </button>
+        </div>
+
+        <form class="formulario-site" id="formulario-site" hidden>
+            <h2>Adicionar um site</h2>
+
+            <label for="nome-novo-site">Nome do site</label>
+            <input id="nome-novo-site" name="nome" type="text" required>
+
+            <label for="url-novo-site">Link do site</label>
+            <input id="url-novo-site" name="url" type="url" placeholder="https://exemplo.com" required>
+
+            <label for="imagem-novo-site">URL da imagem</label>
+            <input id="imagem-novo-site" name="imagem" type="url" placeholder="https://exemplo.com/imagem.png">
+
+            <label for="arquivo-novo-site">Ou escolha uma imagem do computador como alternativa</label>
+            <input id="arquivo-novo-site" name="arquivo" type="file" accept="image/*">
+
+            <p class="ajuda-formulario">Informe uma URL de imagem, escolha um arquivo ou use os dois. Se a imagem da URL não carregar, o arquivo será usado.</p>
+
+            <p class="mensagem-formulario" id="mensagem-formulario" role="status" aria-live="polite"></p>
+
+            <div class="acoes-formulario">
+                <button class="btn-rodar" type="submit">Adicionar site</button>
+                <button class="btn-cancelar" id="btn-cancelar" type="button">Cancelar</button>
+            </div>
+        </form>
+
+        <section class="codigo-estatico" id="codigo-estatico" hidden aria-labelledby="titulo-codigo">
+            <h2 id="titulo-codigo">Salve as alterações permanentemente</h2>
+            <p>Como a lista é estática, aplique os trechos abaixo no arquivo <code>index.html</code> e publique o projeto novamente para que todos os navegadores vejam as alterações.</p>
+
+            <div class="bloco-codigo" id="bloco-novos-sites" hidden>
+                <h3>Sites novos</h3>
+                <p>Adicione estes cartões dentro de <code>.grid-sites</code>.</p>
+                <textarea id="trecho-html" rows="10" readonly aria-label="Trechos HTML dos novos sites"></textarea>
+                <button class="btn-adicionar btn-copiar" id="btn-copiar" type="button">Copiar sites novos</button>
+                <p class="mensagem-formulario" id="mensagem-copia" role="status" aria-live="polite"></p>
+            </div>
+
+            <div class="bloco-codigo" id="bloco-nomes-alterados" hidden>
+                <h3>Sites editados</h3>
+                <p>Substitua cada cartão original pelo trecho correspondente, conferindo o link do site.</p>
+                <textarea id="trechos-renomeados" rows="10" readonly aria-label="Trechos HTML dos sites editados"></textarea>
+                <button class="btn-adicionar btn-copiar" id="btn-copiar-renomeados" type="button">Copiar cartões editados</button>
+                <p class="mensagem-formulario" id="mensagem-copia-renomeados" role="status" aria-live="polite"></p>
+            </div>
+        </section>
         
         <div class="grid-sites">
             
