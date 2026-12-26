@@ -98,6 +98,12 @@ document.addEventListener("DOMContentLoaded", () => {
         campoRemoverImagem.checked = false;
         rotuloRemoverImagem.append(campoRemoverImagem, document.createTextNode(" Remover a imagem alternativa atual"));
 
+        const campoModo = document.createElement("select");
+        campoModo.append(
+            new Option("Salvar neste navegador", "local"),
+            new Option("Gerar código para publicar", "codigo")
+        );
+
         const acoesEdicao = document.createElement("div");
         acoesEdicao.className = "acoes-edicao";
 
@@ -119,6 +125,7 @@ document.addEventListener("DOMContentLoaded", () => {
             rotuloArquivo,
             ajudaImagem,
             rotuloRemoverImagem,
+            campoRotulado("Como salvar as alterações?", campoModo),
             acoesEdicao
         );
         card.append(botaoEditar, formularioEdicao);
@@ -128,6 +135,10 @@ document.addEventListener("DOMContentLoaded", () => {
             campoUrl.value = btn.dataset.url || elementoUrl.textContent.trim();
             campoImagem.value = img.dataset.originalImage;
             campoRemoverImagem.checked = false;
+            campoModo.value = card.dataset.origem === "codigo" ||
+                sitesRenomeados.some((item) => item.card === card)
+                ? "codigo"
+                : "local";
             formularioEdicao.hidden = false;
             botaoEditar.hidden = true;
             campoNome.focus();
@@ -185,7 +196,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     nome: novoNome,
                     url: novoUrl,
                     imagem: imagemPrincipal,
-                    imagemAlternativa: imagemDeFallback
+                    imagemAlternativa: imagemDeFallback || ""
                 };
 
                 elementoNome.textContent = novoNome;
@@ -211,7 +222,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 formularioEdicao.hidden = true;
                 botaoEditar.hidden = false;
                 botaoEditar.setAttribute("aria-label", `Editar ${novoNome}`);
-                atualizarTrechoEditado(card, dadosDoSite);
+                atualizarTrechoEditado(card, dadosDoSite, campoModo.value);
             };
 
             if (!arquivo) {
@@ -280,8 +291,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    document.querySelectorAll(".card-site").forEach(prepararCard);
-
     const botaoAdicionar = document.querySelector("#btn-adicionar");
     const formulario = document.querySelector("#formulario-site");
     const gradeSites = document.querySelector(".grid-sites");
@@ -289,7 +298,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const campoUrl = document.querySelector("#url-novo-site");
     const campoImagem = document.querySelector("#imagem-novo-site");
     const campoArquivo = document.querySelector("#arquivo-novo-site");
+    const campoModoNovoSite = document.querySelector("#modo-novo-site");
     const mensagemFormulario = document.querySelector("#mensagem-formulario");
+    const mensagemPersistencia = document.querySelector("#mensagem-persistencia");
     const secaoCodigo = document.querySelector("#codigo-estatico");
     const blocoNovosSites = document.querySelector("#bloco-novos-sites");
     const trechoHtml = document.querySelector("#trecho-html");
@@ -299,6 +310,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const mensagemCopiaRenomeados = document.querySelector("#mensagem-copia-renomeados");
     const novosSites = [];
     const sitesRenomeados = [];
+    const chaveArmazenamento = "launcherSitesStudy";
+    let armazenamentoDisponivel = true;
+    let dadosLocais = { sites: [], edicoes: [] };
 
     function urlHttpValida(valor) {
         try {
@@ -322,6 +336,61 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    function siteValido(site) {
+        return site &&
+            typeof site.nome === "string" &&
+            site.nome.trim() !== "" &&
+            urlHttpValida(site.url) &&
+            typeof site.imagem === "string" &&
+            (!site.imagem || imagemValida(site.imagem)) &&
+            (typeof site.imagemAlternativa === "undefined" ||
+                typeof site.imagemAlternativa === "string") &&
+            (!site.imagemAlternativa || imagemValida(site.imagemAlternativa));
+    }
+
+    function carregarDadosLocais() {
+        try {
+            const conteudo = localStorage.getItem(chaveArmazenamento);
+            if (!conteudo) return { sites: [], edicoes: [] };
+
+            const dados = JSON.parse(conteudo);
+            const dadosValidos = dados &&
+                Array.isArray(dados.sites) &&
+                Array.isArray(dados.edicoes) &&
+                dados.sites.every((site) => typeof site.id === "string" && siteValido(site)) &&
+                dados.edicoes.every((edicao) =>
+                    typeof edicao.urlOriginal === "string" &&
+                    urlHttpValida(edicao.urlOriginal) &&
+                    siteValido(edicao.site)
+                );
+
+            if (!dadosValidos) {
+                throw new Error("O formato dos sites salvos não é válido.");
+            }
+
+            return dados;
+        } catch (erro) {
+            armazenamentoDisponivel = false;
+            console.error("Não foi possível ler os sites salvos neste navegador.", erro);
+            mensagemPersistencia.textContent = "Não foi possível ler os sites salvos neste navegador. Escolha gerar código para não perder suas alterações.";
+            return { sites: [], edicoes: [] };
+        }
+    }
+
+    function salvarDadosLocais() {
+        if (!armazenamentoDisponivel) return false;
+
+        try {
+            localStorage.setItem(chaveArmazenamento, JSON.stringify(dadosLocais));
+            return true;
+        } catch (erro) {
+            armazenamentoDisponivel = false;
+            console.error("Não foi possível salvar os sites neste navegador.", erro);
+            mensagemPersistencia.textContent = "O navegador não permitiu salvar os dados localmente. Eles só permanecerão nesta página; use a opção de gerar código para guardá-los.";
+            return false;
+        }
+    }
+
     function escaparHtml(valor) {
         return valor.replace(/[&<>"']/g, (caractere) => {
             const entidades = {
@@ -335,9 +404,13 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    function criarCard(site) {
+    function criarCard(site, origem, idLocal) {
         const card = document.createElement("div");
         card.className = "card-site";
+        card.dataset.origem = origem;
+        if (idLocal) {
+            card.dataset.idLocal = idLocal;
+        }
 
         const imagem = document.createElement("img");
         imagem.className = "icone-site";
@@ -397,15 +470,7 @@ document.addEventListener("DOMContentLoaded", () => {
 </div>`;
     }
 
-    function atualizarTrechoEditado(card, dadosDoSite) {
-        const novoSite = novosSites.find((item) => item.card === card);
-        if (novoSite) {
-            novoSite.site = dadosDoSite;
-            trechoHtml.value = novosSites.map((item) => criarTrechoHtml(item.site)).join("\n\n");
-            mensagemCopia.textContent = "";
-            return;
-        }
-
+    function adicionarOuAtualizarTrecho(card, dadosDoSite) {
         const siteExistente = sitesRenomeados.find((item) => item.card === card);
         if (siteExistente) {
             siteExistente.trecho = criarTrechoCard(card, dadosDoSite.nome);
@@ -415,13 +480,152 @@ document.addEventListener("DOMContentLoaded", () => {
                 trecho: criarTrechoCard(card, dadosDoSite.nome)
             });
         }
+    }
 
+    function atualizarPainelCodigo() {
+        trechoHtml.value = novosSites
+            .map((item) => criarTrechoHtml(item.site))
+            .join("\n\n");
         trechosRenomeados.value = sitesRenomeados
             .map((item) => item.trecho)
             .join("\n\n");
-        blocoNomesAlterados.hidden = false;
-        mensagemCopiaRenomeados.textContent = "";
-        secaoCodigo.hidden = false;
+        blocoNovosSites.hidden = novosSites.length === 0;
+        blocoNomesAlterados.hidden = sitesRenomeados.length === 0;
+        secaoCodigo.hidden = novosSites.length === 0 && sitesRenomeados.length === 0;
+    }
+
+    function removerSiteDoCodigo(card) {
+        const indice = novosSites.findIndex((item) => item.card === card);
+        if (indice !== -1) {
+            novosSites.splice(indice, 1);
+        }
+
+        const indiceEditado = sitesRenomeados.findIndex((item) => item.card === card);
+        if (indiceEditado !== -1) {
+            sitesRenomeados.splice(indiceEditado, 1);
+        }
+        atualizarPainelCodigo();
+    }
+
+    function aplicarDadosNoCard(card, site) {
+        const nome = card.querySelector(".nome-site");
+        const url = card.querySelector(".url-site");
+        const botaoRodar = card.querySelector(".btn-rodar");
+        const img = card.querySelector(".icone-site");
+
+        nome.textContent = site.nome;
+        url.textContent = site.url;
+        botaoRodar.dataset.url = site.url;
+        img.dataset.originalImage = site.imagem;
+        if (site.imagemAlternativa) {
+            img.dataset.fallbackImage = site.imagemAlternativa;
+        } else {
+            delete img.dataset.fallbackImage;
+        }
+
+        img.removeAttribute("src");
+        if (site.imagem) {
+            img.src = site.imagem;
+        }
+        configurarImagem(img, site.nome, site.url);
+    }
+
+    function guardarSiteNoNavegador(site, id) {
+        const dados = { ...site, id };
+        dadosLocais.sites = dadosLocais.sites.filter((item) => item.id !== id);
+        dadosLocais.sites.push(dados);
+    }
+
+    function atualizarTrechoEditado(card, site, modo) {
+        const origem = card.dataset.origem;
+        let armazenamentoSalvo = true;
+
+        if (modo === "local") {
+            removerSiteDoCodigo(card);
+
+            if (origem === "estatico") {
+                const urlOriginal = card.dataset.urlOriginal;
+                const edicao = { urlOriginal, site };
+                const indice = dadosLocais.edicoes.findIndex((item) => item.urlOriginal === urlOriginal);
+                if (indice === -1) {
+                    dadosLocais.edicoes.push(edicao);
+                } else {
+                    dadosLocais.edicoes[indice] = edicao;
+                }
+            } else {
+                const id = card.dataset.idLocal || criarIdLocal();
+                card.dataset.idLocal = id;
+                card.dataset.origem = "local";
+                guardarSiteNoNavegador(site, id);
+            }
+
+            armazenamentoSalvo = salvarDadosLocais();
+            if (armazenamentoSalvo) {
+                mensagemPersistencia.textContent = "Alterações salvas neste navegador. Elas não aparecem automaticamente nos outros navegadores.";
+            }
+            return;
+        }
+
+        if (origem === "estatico") {
+            const urlOriginal = card.dataset.urlOriginal;
+            const totalAntes = dadosLocais.edicoes.length;
+            dadosLocais.edicoes = dadosLocais.edicoes.filter((item) => item.urlOriginal !== urlOriginal);
+            if (dadosLocais.edicoes.length !== totalAntes) {
+                armazenamentoSalvo = salvarDadosLocais();
+            }
+            adicionarOuAtualizarTrecho(card, site);
+        } else {
+            if (origem === "local") {
+                dadosLocais.sites = dadosLocais.sites.filter((item) => item.id !== card.dataset.idLocal);
+                armazenamentoSalvo = salvarDadosLocais();
+                card.dataset.origem = "codigo";
+                delete card.dataset.idLocal;
+            }
+
+            const novoSite = novosSites.find((item) => item.card === card);
+            if (novoSite) {
+                novoSite.site = site;
+            } else {
+                novosSites.push({ site, card });
+            }
+        }
+
+        atualizarPainelCodigo();
+        if (!armazenamentoSalvo) return;
+        mensagemPersistencia.textContent = "Código atualizado. Copie o trecho e publique o projeto para compartilhar as alterações.";
+    }
+
+    function criarIdLocal() {
+        return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
+
+    const cardsEstaticos = [...document.querySelectorAll(".card-site")];
+    cardsEstaticos.forEach((card) => {
+        const botaoRodar = card.querySelector(".btn-rodar");
+        card.dataset.origem = "estatico";
+        card.dataset.urlOriginal = botaoRodar.dataset.url;
+    });
+
+    dadosLocais = carregarDadosLocais();
+    dadosLocais.edicoes.forEach((edicao) => {
+        const card = cardsEstaticos.find((item) => item.dataset.urlOriginal === edicao.urlOriginal);
+        if (card) {
+            aplicarDadosNoCard(card, edicao.site);
+        }
+    });
+    dadosLocais.sites.forEach((site) => {
+        gradeSites.append(criarCard(site, "local", site.id));
+    });
+    cardsEstaticos.forEach(prepararCard);
+
+    function atualizarTrechoNovo(site, card) {
+        const existente = novosSites.find((item) => item.card === card);
+        if (existente) {
+            existente.site = site;
+        } else {
+            novosSites.push({ site, card });
+        }
+        atualizarPainelCodigo();
     }
 
     botaoAdicionar.addEventListener("click", () => {
@@ -463,26 +667,38 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const adicionarSite = (imagemAlternativa) => {
+            const modo = campoModoNovoSite.value;
+            const imagemPrincipal = imagem || imagemAlternativa;
             const site = {
                 nome: campoNome.value.trim(),
                 url,
-                imagem,
-                imagemAlternativa
+                imagem: imagemPrincipal,
+                imagemAlternativa: imagem ? imagemAlternativa : ""
             };
 
-            const card = criarCard(site);
+            let card;
+            if (modo === "local") {
+                const id = criarIdLocal();
+                dadosLocais.sites.push({ ...site, id });
+                card = criarCard(site, "local", id);
+                if (salvarDadosLocais()) {
+                    mensagemPersistencia.textContent = "Salvo neste navegador. Não é necessário fazer git push; os dados não são compartilhados com outros navegadores.";
+                }
+            } else {
+                card = criarCard(site, "codigo");
+                atualizarTrechoNovo(site, card);
+                mensagemPersistencia.textContent = "Código gerado. Copie o trecho e publique o projeto para compartilhá-lo.";
+            }
+
             gradeSites.append(card);
-            novosSites.push({ site, card });
-            trechoHtml.value = novosSites
-                .map((item) => criarTrechoHtml(item.site))
-                .join("\n\n");
-            blocoNovosSites.hidden = false;
-            secaoCodigo.hidden = false;
-            mensagemCopia.textContent = "";
             formulario.reset();
             formulario.hidden = true;
             botaoAdicionar.setAttribute("aria-expanded", "false");
-            secaoCodigo.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            if (modo === "codigo") {
+                secaoCodigo.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            } else {
+                card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
         };
 
         if (!arquivo) {

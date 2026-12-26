@@ -84,6 +84,7 @@
         }
 
         .formulario-site input,
+        .formulario-site select,
         .codigo-estatico textarea {
             width: 100%;
             padding: 10px 12px;
@@ -94,6 +95,7 @@
         }
 
         .formulario-site input:focus,
+        .formulario-site select:focus,
         .codigo-estatico textarea:focus {
             outline: 2px solid #38bdf8;
             outline-offset: 1px;
@@ -119,6 +121,12 @@
         .mensagem-formulario {
             min-height: 1.4em;
             margin-top: 10px;
+            color: #7dd3fc;
+        }
+
+        .mensagem-persistencia {
+            min-height: 1.4em;
+            margin: -10px 0 15px;
             color: #7dd3fc;
         }
 
@@ -190,13 +198,20 @@
             display: none;
         }
 
-        .formulario-edicao input {
+        .formulario-edicao input,
+        .formulario-edicao select {
             width: 100%;
             padding: 9px 10px;
             color: #f8fafc;
             background-color: #0f172a;
             border: 1px solid #475569;
             border-radius: 8px;
+        }
+
+        .formulario-edicao input:focus,
+        .formulario-edicao select:focus {
+            outline: 2px solid #38bdf8;
+            outline-offset: 1px;
         }
 
         .formulario-edicao label {

@@ -35,6 +35,13 @@
 
             <p class="ajuda-formulario">Informe uma URL de imagem, escolha um arquivo ou use os dois. Se a imagem da URL não carregar, o arquivo será usado.</p>
 
+            <label for="modo-novo-site">Como salvar?</label>
+            <select id="modo-novo-site" name="modo">
+                <option value="local" selected>Salvar neste navegador (sem publicar)</option>
+                <option value="codigo">Gerar código para publicar</option>
+            </select>
+            <p class="ajuda-formulario">A opção local fica disponível neste navegador e dispositivo. Para compartilhar com todos, escolha gerar código.</p>
+
             <p class="mensagem-formulario" id="mensagem-formulario" role="status" aria-live="polite"></p>
 
             <div class="acoes-formulario">
@@ -42,6 +49,8 @@
                 <button class="btn-cancelar" id="btn-cancelar" type="button">Cancelar</button>
             </div>
         </form>
+
+        <p class="mensagem-persistencia" id="mensagem-persistencia" role="status" aria-live="polite"></p>
 
         <section class="codigo-estatico" id="codigo-estatico" hidden aria-labelledby="titulo-codigo">
             <h2 id="titulo-codigo">Salve as alterações permanentemente</h2>
